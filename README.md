@@ -1,6 +1,10 @@
 # Chord Studio
 
-コードを選ぶとピアノとベースが付いてくる作曲アプリ。仕様は [SPECIFICATION.md](SPECIFICATION.md)。
+コードを選ぶとピアノとベースが付いてくる作曲アプリ。
+
+**公開ページ: https://tsuyo39-glitch.github.io/chord-studio/**
+
+仕様は [SPECIFICATION.md](SPECIFICATION.md)。
 
 ```sh
 npm install
@@ -10,6 +14,15 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+`main` にプッシュすると GitHub Pages へ自動で公開される。
+
+## インストール
+
+- **Mac / Windows (Chrome)**: アドレスバー右端のインストールボタン
+- **iPhone (Safari)**: 共有ボタン →「ホーム画面に追加」
+
+一度開けばオフラインでも動く。曲は各ブラウザの中に保存される。
 
 ## 構成
 

@@ -9,6 +9,7 @@ import { Bars } from './Bars';
 import { BassPanel, DrumPanel, PianoPanel } from './Instruments';
 import { SongDialog } from './SongDialog';
 import { Transport } from './Transport';
+import { UpdateNotice } from './UpdateNotice';
 
 const TONICS = Array.from({ length: 12 }, (_, i) => i);
 
@@ -134,6 +135,7 @@ export function App() {
         </footer>
       </main>
 
+      <UpdateNotice />
       <Transport />
       <SongDialog ref={dialog} />
     </>
