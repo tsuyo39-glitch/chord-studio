@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import {
+  advance, createEmptySong, createSampleSong, eventsAt, transposeSong, type Cursor, type Section,
+} from './song';
+import { loadLibrary, saveLibrary } from './storage';
+
+const section = (): Section => {
+  const s = createEmptySong().sections[0]!;
+  s.bars[0]!.chords = [{ root: 0, quality: 'maj' }, { root: 7, quality: 'maj' }];
+  s.bars[1]!.chords = [{ root: 0, quality: 'maj' }];
+  s.patterns.bass[0] = 'root';
+  s.patterns.piano.steps[0] = true;
+  return s;
+};
+
+describe('eventsAt', () => {
+  it('音は小節の終わりまで伸びる', () => {
+    expect(eventsAt(section(), 1, 0).bass).toEqual({ pitch: 36, length: 16 });
+  });
+  it('後半でコードが変わると鳴らし直す', () => {
+    const s = section();
+    expect(eventsAt(s, 0, 0).bass?.length).toBe(8);
+    expect(eventsAt(s, 0, 8).bass).toEqual({ pitch: 31, length: 8 });
+    expect(eventsAt(s, 0, 8).piano?.pitches.map((p) => p % 12).sort((a, b) => a - b)).toEqual([2, 7, 11]);
+    expect(eventsAt(s, 1, 8).bass).toBeNull();
+  });
+  it('前半と後半が同じコードなら伸ばし続ける', () => {
+    const s = section();
+    s.bars[0]!.chords = [{ root: 0, quality: 'maj' }, { root: 0, quality: 'maj' }];
+    expect(eventsAt(s, 0, 0).piano?.length).toBe(16);
+    expect(eventsAt(s, 0, 8)).toEqual({ drums: [], bass: null, piano: null });
+  });
+  it('休みの小節ではベースとピアノが鳴らない', () => {
+    expect(eventsAt(section(), 2, 0)).toEqual({ drums: [], bass: null, piano: null });
+  });
+  it('差し替えた小節だけリズムが変わる', () => {
+    const s = section();
+    s.patterns.drums = { kick: [0] };
+    s.bars[1]!.overrides.drums = { snare: [0] };
+    expect(eventsAt(s, 0, 0).drums).toEqual(['kick']);
+    expect(eventsAt(s, 1, 0).drums).toEqual(['snare']);
+  });
+  it('裏打ちはコードの変わり目でも表拍を鳴らさない', () => {
+    const s = section();
+    s.patterns.piano = { style: 'stab', steps: Array.from({ length: 16 }, (_, i) => i % 4 === 2) };
+    expect(eventsAt(s, 0, 8).piano).toBeNull();
+    expect(eventsAt(s, 0, 10).piano?.length).toBe(1);
+  });
+  it('アルペジオは 1 音ずつ上がる', () => {
+    const s = section();
+    s.patterns.piano = { style: 'up', steps: Array.from({ length: 16 }, (_, i) => i % 2 === 0) };
+    const notes = [0, 2, 4, 6].map((i) => eventsAt(s, 1, i).piano!.pitches);
+    expect(notes.every((n) => n.length === 1)).toBe(true);
+    expect(notes[3]![0]! - notes[0]![0]!).toBe(12);
+  });
+});
+
+describe('advance', () => {
+  const run = (song: ReturnType<typeof createSampleSong>, loop: string | null, max = 5000) => {
+    let c: Cursor | null = { order: 0, sectionId: song.order[0]!, bar: 0, step: 0 };
+    let n = 0;
+    while (c && n < max) {
+      c = advance(c, song, loop);
+      n++;
+    }
+    return n;
+  };
+  it('曲全体は並びどおり進んで終わる', () => {
+    expect(run(createSampleSong(), null)).toBe(4 * 4 * 16);
+  });
+  it('セクション再生は繰り返し、選び直すと次の小節で移る', () => {
+    const song = createSampleSong();
+    const [a, b] = song.sections as [Section, Section];
+    expect(run(song, a.id, 1000)).toBe(1000);
+    expect(advance({ order: 0, sectionId: a.id, bar: 1, step: 15 }, song, b.id)).toMatchObject({
+      sectionId: b.id, bar: 0, step: 0,
+    });
+  });
+});
+
+it('見本の曲のピアノは和音で鳴る', () => {
+  for (const s of createSampleSong().sections) {
+    s.bars.forEach((_, bar) => expect(eventsAt(s, bar, 0).piano!.pitches.length).toBeGreaterThan(2));
+  }
+});
+
+it('キー変更で全コードが移調する', () => {
+  const song = createSampleSong();
+  transposeSong(song, 10);
+  expect(song.sections[0]!.bars.map((b) => b.chords[0]!.root)).toEqual([10, 7, 3, 0]);
+});
+
+describe('保存', () => {
+  const fake = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+    } as unknown as Storage;
+  };
+  it('保存した曲を復元する', () => {
+    const st = fake();
+    const songs = [createSampleSong(), createEmptySong()];
+    saveLibrary(st, { currentId: songs[1]!.id, songs });
+    expect(loadLibrary(st)).toEqual({ currentId: songs[1]!.id, songs });
+  });
+  it('以前の 1 コードの小節を 2 つに分け、以後の 1 コードはそのまま残す', () => {
+    const st = fake();
+    const song = createSampleSong();
+    song.sections[0]!.bars[0]!.chords = [{ root: 4, quality: 'm7' }];
+    st.setItem('chord-studio:library', JSON.stringify({ currentId: song.id, songs: [song] }));
+    const migrated = loadLibrary(st);
+    const e7 = { root: 4, quality: 'm7' };
+    expect(migrated.songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7, e7]);
+    saveLibrary(st, { currentId: song.id, songs: [song] });
+    expect(loadLibrary(st).songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7]);
+  });
+  it('壊れたデータは退避して見本から始める', () => {
+    const st = fake();
+    st.setItem('chord-studio:library', '{broken');
+    expect(loadLibrary(st).songs[0]!.title).toBe('見本の曲');
+    expect(st.getItem('chord-studio:broken')).toBe('{broken');
+  });
+  it('読めない曲だけを除き、原本を残す', () => {
+    const st = fake();
+    const good = createSampleSong();
+    st.setItem('chord-studio:library', JSON.stringify({ currentId: 'x', songs: [good, { id: 'x' }] }));
+    expect(loadLibrary(st)).toEqual({ currentId: good.id, songs: [good] });
+    expect(st.getItem('chord-studio:broken')).not.toBeNull();
+  });
+});
