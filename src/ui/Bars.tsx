@@ -1,7 +1,8 @@
-import { usePlayback } from '../audio/player';
+import { auditionChord, usePlayback } from '../audio/player';
 import { chordName, chordRole } from '../model/music';
 import { HALF, INSTRUMENTS, MAX_BARS, MIN_BARS } from '../model/song';
 import { edit, useApp } from '../store';
+import { sameSlot, useChordDrag } from './useChordDrag';
 
 /** 長い名前は括弧の前で改行させる（G♯m / (add9)） */
 function ChordLabel({ name }: { name: string }) {
@@ -19,6 +20,17 @@ export function Bars() {
   const playing = usePlayback((s) =>
     s.cursor?.sectionId === sectionId ? s.cursor.bar * 2 + (s.cursor.step >= HALF ? 1 : 0) : -1,
   );
+
+  const { drag, onPointerDown, consumeClick } = useChordDrag((from, to) => {
+    const chord = section.bars[from.bar]?.chords[from.half] ?? null;
+    edit((d) => {
+      const target = d.sections.find((s) => s.id === sectionId)!.bars[to.bar];
+      if (target) target.chords[to.half] = structuredClone(chord);
+    });
+    useApp.setState(to);
+    if (chord) auditionChord(chord);
+  });
+  const dragged = drag && section.bars[drag.from.bar]?.chords[drag.from.half];
 
   const setCount = (delta: -1 | 1) =>
     edit((d) => {
@@ -43,10 +55,21 @@ export function Bars() {
                 key={h}
                 data-role={chord ? chordRole(chord, song.key) : 'rest'}
                 aria-pressed={selectedBar === i && selectedHalf === h}
-                className={
-                  b.chords.length === 2 && playing === i * 2 + h ? 'slot sounding' : 'slot'
-                }
-                onClick={() => useApp.setState({ bar: i, half: h as 0 | 1 })}
+                data-bar={i}
+                data-half={h}
+                className={[
+                  'slot',
+                  b.chords.length === 2 && playing === i * 2 + h && 'sounding',
+                  drag && sameSlot(drag.from, { bar: i, half: h as 0 | 1 }) && 'dragging',
+                  drag && !sameSlot(drag.from, { bar: i, half: h as 0 | 1 }) &&
+                    sameSlot(drag.over, { bar: i, half: h as 0 | 1 }) && 'drop',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onPointerDown={(e) => onPointerDown(e, { bar: i, half: h as 0 | 1 })}
+                onClick={() => {
+                  if (!consumeClick()) useApp.setState({ bar: i, half: h as 0 | 1 });
+                }}
               >
                 {chord ? <ChordLabel name={chordName(chord, song.key)} /> : '休み'}
               </button>
@@ -54,6 +77,17 @@ export function Bars() {
           </li>
         ))}
       </ol>
+      {drag && (
+        <div
+          className="drag-ghost"
+          data-role={dragged ? chordRole(dragged, song.key) : 'rest'}
+          style={{ left: drag.x, top: drag.y }}
+          aria-hidden="true"
+        >
+          {dragged ? chordName(dragged, song.key) : '休み'}
+        </div>
+      )}
+      <p className="note">コードは別の場所へドラッグするとコピーできます（スマホは長押ししてから）</p>
       <div className="row">
         <button className="ghost" disabled={section.bars.length <= MIN_BARS} onClick={() => setCount(-1)}>
           − 小節
