@@ -11,6 +11,7 @@ interface AppState {
   songs: Song[];
   song: Song;
   past: Song[];
+  future: Song[];
   sectionId: string;
   bar: number;
   half: 0 | 1;
@@ -22,13 +23,15 @@ interface AppState {
 }
 
 const library = loadLibrary(localStorage);
+const defaultScope = (): AppState['scope'] => ({ drums: 'base', bass: 'base', piano: 'base' });
 const viewOf = (song: Song) => ({
   song,
-  past: [],
+  past: [] as Song[],
+  future: [] as Song[],
   sectionId: song.sections[0]!.id,
   bar: 0,
   half: 0 as const,
-  scope: { drums: 'base', bass: 'base', piano: 'base' } as AppState['scope'],
+  scope: defaultScope(),
 });
 
 export const useApp = create<AppState>(() => ({
@@ -53,10 +56,11 @@ function clampSelection(song: Song): Pick<AppState, 'sectionId' | 'bar' | 'half'
   };
 }
 
-function commit(song: Song, past: Song[]): void {
+function commit(song: Song, past: Song[], future: Song[]): void {
   set({
     song,
     past,
+    future,
     songs: get().songs.map((s) => (s.id === song.id ? song : s)),
     ...clampSelection(song),
   });
@@ -74,15 +78,23 @@ export function edit(change: (draft: Song) => void, tag?: string): void {
   const merge = tag !== undefined && tag === lastTag && now - lastEditAt < COALESCE_MS;
   lastTag = tag;
   lastEditAt = now;
-  commit(next, merge ? past : [...past.slice(-HISTORY_LIMIT + 1), song]);
+  commit(next, merge ? past : [...past.slice(-HISTORY_LIMIT + 1), song], []);
 }
 
 export function undo(): void {
-  const { past } = get();
+  const { song, past, future } = get();
   const previous = past.at(-1);
   if (!previous) return;
   lastTag = undefined;
-  commit(previous, past.slice(0, -1));
+  commit(previous, past.slice(0, -1), [...future.slice(-HISTORY_LIMIT + 1), song]);
+}
+
+export function redo(): void {
+  const { song, past, future } = get();
+  const next = future.at(-1);
+  if (!next) return;
+  lastTag = undefined;
+  commit(next, [...past.slice(-HISTORY_LIMIT + 1), song], future.slice(0, -1));
 }
 
 export function openSong(id: string): void {
@@ -110,7 +122,23 @@ export function deleteSong(id: string): void {
 }
 
 export function selectSection(sectionId: string): void {
-  if (sectionId !== get().sectionId) set({ sectionId, bar: 0, half: 0 });
+  if (sectionId !== get().sectionId) set({ sectionId, bar: 0, half: 0, scope: defaultScope() });
+}
+
+/** 小節を切り替える。移動先に個別リズムがない楽器は「全小節の基本」に戻して誤操作を防ぐ */
+export function selectBar(bar: number, half: 0 | 1): void {
+  const { song, sectionId, bar: prevBar, scope } = get();
+  if (bar === prevBar) {
+    set({ half });
+    return;
+  }
+  const target = song.sections.find((s) => s.id === sectionId)?.bars[bar];
+  const nextScope: AppState['scope'] = {
+    drums: scope.drums === 'bar' && !target?.overrides.drums ? 'base' : scope.drums,
+    bass: scope.bass === 'bar' && !target?.overrides.bass ? 'base' : scope.bass,
+    piano: scope.piano === 'bar' && !target?.overrides.piano ? 'base' : scope.piano,
+  };
+  set({ bar, half, scope: nextScope });
 }
 
 export function startAutosave(): void {

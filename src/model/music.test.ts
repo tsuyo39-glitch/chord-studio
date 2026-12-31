@@ -43,8 +43,17 @@ describe('ボイシング', () => {
         const v = voiceChord({ root, quality: q.id }, null);
         const expected = quality(q.id).intervals.map((i) => mod12(root + i)).sort();
         expect(v.map(mod12).sort()).toEqual(expected);
-        expect(Math.min(...v)).toBeGreaterThanOrEqual(53);
-        expect(Math.max(...v)).toBeLessThanOrEqual(76);
+        expect(Math.min(...v)).toBeGreaterThanOrEqual(48);
+        expect(Math.max(...v)).toBeLessThanOrEqual(78);
+      }
+    }
+  });
+  it('add9 / m(add9) の 9 度は上に離して積み、短 2 度のぶつかりを避ける', () => {
+    for (const q of ['add9', 'madd9'] as const) {
+      for (let root = 0; root < 12; root++) {
+        const v = voiceChord({ root, quality: q }, null);
+        const gaps = v.slice(1).map((n, i) => n - v[i]!);
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2);
       }
     }
   });

@@ -41,9 +41,14 @@ export function ChordPicker() {
 
   return (
     <div className="picker">
-      <h2>
-        {bar + 1}小節目{split ? (half === 0 ? 'の前半' : 'の後半') : ''}のコード
-      </h2>
+      <div className="picker-head">
+        <h2>
+          {bar + 1}小節目{split ? (half === 0 ? 'の前半' : 'の後半') : ''}のコード
+        </h2>
+        <button className="ghost" onClick={toggleSplit}>
+          {split ? '1つにまとめる' : '2つに分ける'}
+        </button>
+      </div>
       <ul className="legend">
         {ROLES.map(([role, label]) => (
           <li key={role} data-role={role}>
@@ -101,12 +106,6 @@ export function ChordPicker() {
             </button>
           );
         })}
-      </div>
-
-      <div className="row">
-        <button className="ghost" onClick={toggleSplit}>
-          {split ? 'この小節を1つのコードにする' : '前半と後半の2つに分ける'}
-        </button>
       </div>
     </div>
   );

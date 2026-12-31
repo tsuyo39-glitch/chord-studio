@@ -41,7 +41,8 @@ export function playPiano(
     src.buffer = nearest.buffer;
     src.playbackRate.value = 2 ** ((pitch - nearest.pitch) / 12);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(pitches.length > 1 ? 0.75 : 1, t);
+    const gain = pitches.length <= 1 ? 1 : Math.min(0.75, 1.15 / Math.sqrt(pitches.length));
+    g.gain.setValueAtTime(gain, t);
     g.gain.setTargetAtTime(0, t + duration, 0.09);
     src.connect(g).connect(out);
     src.start(t);

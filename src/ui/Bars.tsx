@@ -1,7 +1,7 @@
 import { auditionChord, usePlayback } from '../audio/player';
 import { chordName, chordRole } from '../model/music';
 import { HALF, INSTRUMENTS, MAX_BARS, MIN_BARS } from '../model/song';
-import { edit, useApp } from '../store';
+import { edit, selectBar, useApp } from '../store';
 import { sameSlot, useChordDrag } from './useChordDrag';
 
 /** 長い名前は括弧の前で改行させる（G♯m / (add9)） */
@@ -27,7 +27,7 @@ export function Bars() {
       const target = d.sections.find((s) => s.id === sectionId)!.bars[to.bar];
       if (target) target.chords[to.half] = structuredClone(chord);
     });
-    useApp.setState(to);
+    selectBar(to.bar, to.half);
     if (chord) auditionChord(chord);
   });
   const dragged = drag && section.bars[drag.from.bar]?.chords[drag.from.half];
@@ -68,7 +68,7 @@ export function Bars() {
                   .join(' ')}
                 onPointerDown={(e) => onPointerDown(e, { bar: i, half: h as 0 | 1 })}
                 onClick={() => {
-                  if (!consumeClick()) useApp.setState({ bar: i, half: h as 0 | 1 });
+                  if (!consumeClick()) selectBar(i, h as 0 | 1);
                 }}
               >
                 {chord ? <ChordLabel name={chordName(chord, song.key)} /> : '休み'}

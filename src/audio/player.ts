@@ -55,6 +55,9 @@ export function stop(): void {
 
 export async function play(): Promise<void> {
   if (usePlayback.getState().status !== 'stopped') return;
+  auditionToken++;
+  auditionMixer?.stop();
+  auditionMixer = null;
   const ctx = getContext();
   let cancelled = false;
   stopCurrent = () => {
@@ -72,7 +75,7 @@ export async function play(): Promise<void> {
 
   let next: Cursor | null = {
     order: 0,
-    sectionId: app.mode === 'song' ? app.song.order[0]! : app.sectionId,
+    sectionId: app.mode === 'song' ? (app.song.order[0] ?? app.sectionId) : app.sectionId,
     bar: 0,
     step: 0,
   };
@@ -131,22 +134,27 @@ export function setMode(mode: PlayMode): void {
 }
 
 let auditionMixer: Mixer | null = null;
+let auditionToken = 0;
 
 /** 編集中の試し聴き。再生中は曲の音と重なって紛らわしいので鳴らさない */
-function audition(sound: (ctx: AudioContext, mixer: Mixer) => void): void {
+function audition(sound: (ctx: AudioContext, mixer: Mixer, token: number) => void): void {
   if (usePlayback.getState().status !== 'stopped') return;
   const ctx = getContext();
+  const token = ++auditionToken;
   auditionMixer?.stop();
   // ミュート中でも、押した音は確かめられるようにする
   const mix = structuredClone(useApp.getState().song.mix);
   for (const m of Object.values(mix)) m.mute = false;
   auditionMixer = createMixer(ctx, mix);
-  sound(ctx, auditionMixer);
+  sound(ctx, auditionMixer, token);
 }
 
 export function auditionChord(chord: Chord): void {
-  audition((ctx, mixer) => {
-    const start = () => playPiano(ctx, mixer.piano, voiceChord(chord, null), ctx.currentTime + 0.02, 1.2);
+  audition((ctx, mixer, token) => {
+    const start = () => {
+      if (token !== auditionToken || usePlayback.getState().status !== 'stopped') return;
+      playPiano(ctx, mixer.piano, voiceChord(chord, null), ctx.currentTime + 0.02, 1.2);
+    };
     void preparePiano().then(start);
   });
 }

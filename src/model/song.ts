@@ -244,22 +244,16 @@ export function patternOf<I extends Instrument>(section: Section, b: Bar, inst: 
   return (b.overrides[inst] ?? section.patterns[inst]) as Patterns[I];
 }
 
-const voicingCache = new WeakMap<Section, (number[] | null)[][]>();
-
 /** セクション先頭から順に転回形を決める。再生位置によらず同じ結果になる */
 export function sectionVoicings(section: Section): (number[] | null)[][] {
-  const cached = voicingCache.get(section);
-  if (cached) return cached;
   let previous: number[] | null = null;
-  const result = section.bars.map((b) =>
+  return section.bars.map((b) =>
     b.chords.map((chord) => {
       if (!chord) return null;
       previous = voiceChord(chord, previous);
       return previous;
     }),
   );
-  voicingCache.set(section, result);
-  return result;
 }
 
 export interface StepEvents {

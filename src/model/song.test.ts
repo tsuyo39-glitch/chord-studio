@@ -33,6 +33,12 @@ describe('eventsAt', () => {
   it('休みの小節ではベースとピアノが鳴らない', () => {
     expect(eventsAt(section(), 2, 0)).toEqual({ drums: [], bass: null, piano: null });
   });
+  it('コードを書き換えた直後も新しいボイシングで鳴る', () => {
+    const s = section();
+    expect(eventsAt(s, 1, 0).piano?.pitches.map((p) => p % 12).sort((a, b) => a - b)).toEqual([0, 4, 7]);
+    s.bars[1]!.chords = [{ root: 5, quality: 'maj' }];
+    expect(eventsAt(s, 1, 0).piano?.pitches.map((p) => p % 12).sort((a, b) => a - b)).toEqual([0, 5, 9]);
+  });
   it('差し替えた小節だけリズムが変わる', () => {
     const s = section();
     s.patterns.drums = { kick: [0] };
@@ -127,5 +133,28 @@ describe('保存', () => {
     st.setItem('chord-studio:library', JSON.stringify({ currentId: 'x', songs: [good, { id: 'x' }] }));
     expect(loadLibrary(st)).toEqual({ currentId: good.id, songs: [good] });
     expect(st.getItem('chord-studio:broken')).not.toBeNull();
+  });
+  it('BPM や並びが不正な曲は弾く', () => {
+    const st = fake();
+    const badBpm = { ...createSampleSong(), bpm: 0 };
+    const badOrder = { ...createSampleSong(), order: [] };
+    const badRef = { ...createSampleSong(), order: ['missing'] };
+    const badStyle = structuredClone(createSampleSong());
+    (badStyle.sections[0]!.patterns.piano as { style: string }).style = 'unknown';
+    st.setItem(
+      'chord-studio:library',
+      JSON.stringify({ version: 2, currentId: badBpm.id, songs: [badBpm, badOrder, badRef, badStyle] }),
+    );
+    expect(loadLibrary(st).songs[0]!.title).toBe('見本の曲');
+    expect(st.getItem('chord-studio:broken')).not.toBeNull();
+  });
+  it('書き込み禁止のストレージでも壊れたデータでクラッシュしない', () => {
+    const st = {
+      getItem: () => '{broken',
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    } as unknown as Storage;
+    expect(loadLibrary(st).songs[0]!.title).toBe('見本の曲');
   });
 });

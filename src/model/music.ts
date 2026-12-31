@@ -103,13 +103,21 @@ export function chordRole(chord: Chord, key: Key): Role {
 
 const VOICING_LOW = 53;
 const VOICING_CENTER = 63;
+const VOICING_HIGH = 78;
 
-/** 構成音を 1 オクターブ内に積んだ転回形の候補 */
+/** 構成音を 1 オクターブ内に積んだ転回形の候補。9 度などのテンション音は上に離して積む */
 function inversions(chord: Chord): number[][] {
-  const pcs = quality(chord.quality).intervals.map((i) => mod12(chord.root + i));
-  return pcs.map((bottom) => {
+  const intervals = quality(chord.quality).intervals;
+  const basePcs = intervals.filter((i) => i < 12).map((i) => mod12(chord.root + i));
+  const extPcs = intervals.filter((i) => i >= 12).map((i) => mod12(chord.root + i));
+  return basePcs.map((bottom) => {
     const base = VOICING_LOW + mod12(bottom - VOICING_LOW);
-    return pcs.map((pc) => base + mod12(pc - bottom)).sort((a, b) => a - b);
+    const notes = basePcs.map((pc) => base + mod12(pc - bottom)).sort((a, b) => a - b);
+    for (const pc of extPcs) {
+      const top = notes.at(-1)!;
+      notes.push(top + (mod12(pc - top) || 12));
+    }
+    return notes.at(-1)! > VOICING_HIGH ? notes.map((n) => n - 12) : notes;
   });
 }
 
