@@ -165,10 +165,14 @@ export function createSampleSong(): Song {
     id: newId(),
     name: 'Aメロ',
     bars: [
-      bar({ root: 0, quality: 'add9' }, { root: 7, quality: 'maj' }),
-      bar({ root: 9, quality: 'm7' }, { root: 4, quality: 'm7' }),
-      bar({ root: 5, quality: 'maj7' }, { root: 0, quality: 'maj' }),
-      bar({ root: 2, quality: 'm7' }, { root: 7, quality: '7' }),
+      bar({ root: 0, quality: 'maj' }),
+      bar({ root: 7, quality: 'maj' }),
+      bar({ root: 9, quality: 'm' }),
+      bar({ root: 4, quality: 'm' }),
+      bar({ root: 5, quality: 'maj' }),
+      bar({ root: 0, quality: 'maj' }),
+      bar({ root: 5, quality: 'maj' }),
+      bar({ root: 7, quality: 'maj' }),
     ],
     patterns: {
       drums: preset(DRUM_PRESETS, '8ビート'),
@@ -200,7 +204,7 @@ export function createSampleSong(): Song {
     kit: 'acoustic',
     mix: defaultMix(),
     sections: [verse, chorus],
-    order: [verse.id, verse.id, chorus.id, chorus.id],
+    order: [verse.id, chorus.id, chorus.id],
   };
 }
 

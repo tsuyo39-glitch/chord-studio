@@ -84,9 +84,11 @@ describe('advance', () => {
   });
 });
 
-it('空の曲は 1 小節 1 コードで始まり、見本の曲は 1 コードと 2 コードを混在できる', () => {
+it('空の曲は 1 小節 1 コードで始まり、見本の曲は Aメロ 8 小節（1 コード）とサビ（2 コード混在）を持つ', () => {
   expect(createEmptySong().sections[0]!.bars.every((b) => b.chords.length === 1)).toBe(true);
-  const chorus = createSampleSong().sections[1]!;
+  const [verse, chorus] = createSampleSong().sections as [Section, Section];
+  expect(verse.bars).toHaveLength(8);
+  expect(verse.bars.every((b) => b.chords.length === 1)).toBe(true);
   expect(chorus.bars[0]!.chords).toHaveLength(2);
   expect(chorus.bars[3]!.chords).toHaveLength(1);
 });
@@ -100,7 +102,7 @@ it('見本の曲のピアノは和音で鳴る', () => {
 it('キー変更で全コードが移調する', () => {
   const song = createSampleSong();
   transposeSong(song, 10);
-  expect(song.sections[0]!.bars.map((b) => b.chords[0]!.root)).toEqual([10, 7, 3, 0]);
+  expect(song.sections[0]!.bars.map((b) => b.chords[0]!.root)).toEqual([10, 5, 7, 2, 3, 10, 3, 5]);
 });
 
 describe('保存', () => {
@@ -125,7 +127,7 @@ describe('保存', () => {
     st.setItem('chord-studio:library', JSON.stringify({ currentId: song.id, songs: [song] }));
     const loaded = loadLibrary(st);
     expect(loaded.songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7]);
-    expect(loaded.songs[0]!.sections[0]!.bars[1]!.chords).toHaveLength(2);
+    expect(loaded.songs[0]!.sections[1]!.bars[0]!.chords).toHaveLength(2);
     saveLibrary(st, { currentId: song.id, songs: [song] });
     expect(loadLibrary(st).songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7]);
   });
