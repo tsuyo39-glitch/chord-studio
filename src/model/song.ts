@@ -5,6 +5,7 @@ import {
   type BassDegree,
   type Chord,
   type Key,
+  type QualityId,
 } from './music';
 
 export const STEPS = 16;
@@ -148,6 +149,70 @@ export const PIANO_PRESETS: { label: string; pattern: PianoPattern }[] = [
   { label: 'アルペジオ', pattern: { style: 'up', steps: steps(0, 2, 4, 6, 8, 10, 12, 14) } },
   { label: '上下アルペジオ', pattern: { style: 'updown', steps: steps(0, 2, 4, 6, 8, 10, 12, 14) } },
 ];
+
+export interface ChordPreset {
+  label: string;
+  /** 平行長調の主音を 0 とした各小節のコード */
+  degrees: { offset: number; quality: QualityId }[];
+}
+
+export const CHORD_PRESETS: ChordPreset[] = [
+  {
+    label: 'カノン進行',
+    degrees: [
+      { offset: 0, quality: 'maj' },
+      { offset: 7, quality: 'maj' },
+      { offset: 9, quality: 'm' },
+      { offset: 4, quality: 'm' },
+      { offset: 5, quality: 'maj' },
+      { offset: 0, quality: 'maj' },
+      { offset: 5, quality: 'maj' },
+      { offset: 7, quality: 'maj' },
+    ],
+  },
+  {
+    label: 'ポップパンク進行',
+    degrees: [
+      { offset: 0, quality: 'maj' },
+      { offset: 7, quality: 'maj' },
+      { offset: 9, quality: 'm' },
+      { offset: 5, quality: 'maj' },
+    ],
+  },
+  {
+    label: '王道進行',
+    degrees: [
+      { offset: 5, quality: 'maj7' },
+      { offset: 7, quality: '7' },
+      { offset: 4, quality: 'm7' },
+      { offset: 9, quality: 'm' },
+    ],
+  },
+  {
+    label: '小室進行',
+    degrees: [
+      { offset: 9, quality: 'm' },
+      { offset: 5, quality: 'maj' },
+      { offset: 7, quality: 'maj' },
+      { offset: 0, quality: 'maj' },
+    ],
+  },
+  {
+    label: '丸サ進行',
+    degrees: [
+      { offset: 5, quality: 'maj7' },
+      { offset: 4, quality: '7' },
+      { offset: 9, quality: 'm7' },
+      { offset: 0, quality: '7' },
+    ],
+  },
+];
+
+/** プリセットを現在のキー（短調は平行長調基準）のコード列に変換する */
+export function progressionChords(preset: ChordPreset, key: Key): Chord[] {
+  const majorTonic = key.mode === 'major' ? key.tonic : mod12(key.tonic + 3);
+  return preset.degrees.map((d) => ({ root: mod12(majorTonic + d.offset), quality: d.quality }));
+}
 
 const preset = <T>(list: { label: string; pattern: T }[], label: string): T =>
   structuredClone(list.find((p) => p.label === label)!.pattern);

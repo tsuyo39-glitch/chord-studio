@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { chordName, type Key } from './music';
 import {
-  advance, createEmptySong, createSampleSong, eventsAt, transposeSong, type Cursor, type Section,
+  advance, CHORD_PRESETS, createEmptySong, createSampleSong, eventsAt, progressionChords,
+  transposeSong, type Cursor, type Section,
 } from './song';
 import { loadLibrary, saveLibrary } from './storage';
 
@@ -97,6 +99,24 @@ it('見本の曲のピアノは和音で鳴る', () => {
   for (const s of createSampleSong().sections) {
     s.bars.forEach((_, bar) => expect(eventsAt(s, bar, 0).piano!.pitches.length).toBeGreaterThan(2));
   }
+});
+
+it('コード進行プリセットを現在のキーに合わせて展開する', () => {
+  const C: Key = { tonic: 0, mode: 'major' };
+  const G: Key = { tonic: 7, mode: 'major' };
+  const Am: Key = { tonic: 9, mode: 'minor' };
+  const names = (label: string, key: Key) =>
+    progressionChords(CHORD_PRESETS.find((p) => p.label === label)!, key).map((c) => chordName(c, key));
+
+  expect(CHORD_PRESETS.map((p) => p.label)).toEqual([
+    'カノン進行', 'ポップパンク進行', '王道進行', '小室進行', '丸サ進行',
+  ]);
+  expect(names('カノン進行', C)).toEqual(['C', 'G', 'Am', 'Em', 'F', 'C', 'F', 'G']);
+  expect(names('ポップパンク進行', G)).toEqual(['G', 'D', 'Em', 'C']);
+  expect(names('王道進行', C)).toEqual(['Fmaj7', 'G7', 'Em7', 'Am']);
+  expect(names('小室進行', Am)).toEqual(['Am', 'F', 'G', 'C']);
+  expect(names('丸サ進行', C)).toEqual(['Fmaj7', 'E7', 'Am7', 'C7']);
+  expect(names('丸サ進行', Am)).toEqual(['Fmaj7', 'E7', 'Am7', 'C7']);
 });
 
 it('キー変更で全コードが移調する', () => {

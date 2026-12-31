@@ -1,6 +1,8 @@
 import { auditionChord, usePlayback } from '../audio/player';
 import { chordName, chordRole } from '../model/music';
-import { HALF, INSTRUMENTS, MAX_BARS, MIN_BARS } from '../model/song';
+import {
+  CHORD_PRESETS, HALF, INSTRUMENTS, MAX_BARS, MIN_BARS, progressionChords, type ChordPreset,
+} from '../model/song';
 import { edit, selectBar, useApp } from '../store';
 import { sameSlot, useChordDrag } from './useChordDrag';
 
@@ -49,8 +51,41 @@ export function Bars() {
     selectBar(barIndex, split ? 0 : 1);
   };
 
+  const applyPreset = (p: ChordPreset) => {
+    const chords = progressionChords(p, song.key);
+    edit((d) => {
+      const sec = d.sections.find((s) => s.id === sectionId)!;
+      sec.bars = chords.map((chord, i) => ({
+        chords: [chord],
+        overrides: structuredClone(sec.bars[i]?.overrides ?? {}),
+      }));
+    });
+    selectBar(0, 0);
+    if (chords[0]) auditionChord(chords[0]);
+  };
+
+  const matchesPreset = (p: ChordPreset) => {
+    const chords = progressionChords(p, song.key);
+    return (
+      section.bars.length === chords.length &&
+      section.bars.every(
+        (b, i) =>
+          b.chords.length === 1 &&
+          b.chords[0]?.root === chords[i]!.root &&
+          b.chords[0]?.quality === chords[i]!.quality,
+      )
+    );
+  };
+
   return (
     <>
+      <div className="chips presets" role="group" aria-label="コード進行の型">
+        {CHORD_PRESETS.map((p) => (
+          <button key={p.label} aria-pressed={matchesPreset(p)} onClick={() => applyPreset(p)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
       <ol className="bars">
         {section.bars.map((b, i) => (
           <li key={i} className={`bar${Math.floor(playing / 2) === i ? ' playing' : ''}${selectedBar === i ? ' selected' : ''}`}>
