@@ -63,7 +63,7 @@ export interface Patterns {
 }
 
 export interface Bar {
-  /** 標準は前半・後半の 2 要素。1 要素なら小節全体で 1 コード。null は休み */
+  /** 1 要素なら小節全体で 1 コード（標準）、2 要素なら前半・後半の 2 コード。null は休み */
   chords: [Chord | null] | [Chord | null, Chord | null];
   overrides: Partial<Patterns>;
 }
@@ -183,7 +183,7 @@ export function createSampleSong(): Song {
       bar({ root: 5, quality: 'maj7' }, { root: 7, quality: '7' }),
       bar({ root: 4, quality: 'm7' }, { root: 9, quality: 'm' }),
       bar({ root: 2, quality: 'm7' }, { root: 7, quality: '7' }),
-      bar({ root: 0, quality: 'maj' }, { root: 0, quality: 'maj' }),
+      bar({ root: 0, quality: 'maj' }),
     ],
     patterns: {
       drums: preset(DRUM_PRESETS, '16ビート'),
@@ -208,7 +208,7 @@ export function createEmptySong(): Song {
   const section: Section = {
     id: newId(),
     name: 'Aメロ',
-    bars: Array.from({ length: MIN_BARS }, () => bar(null, null)),
+    bars: Array.from({ length: MIN_BARS }, () => bar(null)),
     patterns: { drums: {}, bass: bassLine({}), piano: { style: 'block', steps: steps() } },
   };
   return {

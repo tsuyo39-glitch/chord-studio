@@ -84,6 +84,13 @@ describe('advance', () => {
   });
 });
 
+it('空の曲は 1 小節 1 コードで始まり、見本の曲は 1 コードと 2 コードを混在できる', () => {
+  expect(createEmptySong().sections[0]!.bars.every((b) => b.chords.length === 1)).toBe(true);
+  const chorus = createSampleSong().sections[1]!;
+  expect(chorus.bars[0]!.chords).toHaveLength(2);
+  expect(chorus.bars[3]!.chords).toHaveLength(1);
+});
+
 it('見本の曲のピアノは和音で鳴る', () => {
   for (const s of createSampleSong().sections) {
     s.bars.forEach((_, bar) => expect(eventsAt(s, bar, 0).piano!.pitches.length).toBeGreaterThan(2));
@@ -110,14 +117,15 @@ describe('保存', () => {
     saveLibrary(st, { currentId: songs[1]!.id, songs });
     expect(loadLibrary(st)).toEqual({ currentId: songs[1]!.id, songs });
   });
-  it('以前の 1 コードの小節を 2 つに分け、以後の 1 コードはそのまま残す', () => {
+  it('1 コードの小節も 2 コードの小節もそのまま復元する', () => {
     const st = fake();
     const song = createSampleSong();
-    song.sections[0]!.bars[0]!.chords = [{ root: 4, quality: 'm7' }];
+    const e7 = { root: 4, quality: 'm7' as const };
+    song.sections[0]!.bars[0]!.chords = [e7];
     st.setItem('chord-studio:library', JSON.stringify({ currentId: song.id, songs: [song] }));
-    const migrated = loadLibrary(st);
-    const e7 = { root: 4, quality: 'm7' };
-    expect(migrated.songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7, e7]);
+    const loaded = loadLibrary(st);
+    expect(loaded.songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7]);
+    expect(loaded.songs[0]!.sections[0]!.bars[1]!.chords).toHaveLength(2);
     saveLibrary(st, { currentId: song.id, songs: [song] });
     expect(loadLibrary(st).songs[0]!.sections[0]!.bars[0]!.chords).toEqual([e7]);
   });

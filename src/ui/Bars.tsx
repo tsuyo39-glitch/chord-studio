@@ -39,17 +39,41 @@ export function Bars() {
       else bars.push({ chords: structuredClone(bars.at(-1)!.chords), overrides: {} });
     });
 
+  const toggleSplit = (barIndex: number) => {
+    const split = section.bars[barIndex]!.chords.length === 2;
+    edit((d) => {
+      const b = d.sections.find((s) => s.id === sectionId)!.bars[barIndex]!;
+      b.chords = split ? [b.chords[0]] : [b.chords[0], structuredClone(b.chords[0])];
+    });
+    // 分けた直後に変えたいのは後半なので、そのまま選んでおく
+    selectBar(barIndex, split ? 0 : 1);
+  };
+
   return (
     <>
       <ol className="bars">
         {section.bars.map((b, i) => (
           <li key={i} className={`bar${Math.floor(playing / 2) === i ? ' playing' : ''}${selectedBar === i ? ' selected' : ''}`}>
-            <span className="bar-no">
-              <b>{i + 1}</b>小節
-              {INSTRUMENTS.filter((x) => b.overrides[x.id]).map((x) => (
-                <i key={x.id} data-inst={x.id} title={`${x.label}はこの小節だけ別のリズム`} />
-              ))}
-            </span>
+            <div className="bar-head">
+              <span className="bar-no">
+                <b>{i + 1}</b>小節
+                {INSTRUMENTS.filter((x) => b.overrides[x.id]).map((x) => (
+                  <i key={x.id} data-inst={x.id} title={`${x.label}はこの小節だけ別のリズム`} />
+                ))}
+              </span>
+              <button
+                className="bar-split"
+                aria-label={
+                  b.chords.length === 2
+                    ? `${i + 1}小節目を1つのコードにまとめる`
+                    : `${i + 1}小節目を前半と後半の2つに分ける`
+                }
+                title={b.chords.length === 2 ? '1つのコードにまとめる' : '前半と後半の2つに分ける'}
+                onClick={() => toggleSplit(i)}
+              >
+                {b.chords.length === 2 ? '1つに' : '2分割'}
+              </button>
+            </div>
             {b.chords.map((chord, h) => (
               <button
                 key={h}

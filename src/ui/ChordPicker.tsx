@@ -30,25 +30,12 @@ export function ChordPicker() {
     });
     if (next) auditionChord(next);
   };
-  const toggleSplit = () => {
-    edit((d) => {
-      const b = d.sections.find((s) => s.id === sectionId)!.bars[bar]!;
-      b.chords = split ? [b.chords[0]] : [b.chords[0], structuredClone(b.chords[0])];
-    });
-    // 分けた直後に変えたいのは後半なので、そのまま選んでおく
-    useApp.setState({ half: split ? 0 : 1 });
-  };
 
   return (
     <div className="picker">
-      <div className="picker-head">
-        <h2>
-          {bar + 1}小節目{split ? (half === 0 ? 'の前半' : 'の後半') : ''}のコード
-        </h2>
-        <button className="ghost" onClick={toggleSplit}>
-          {split ? '1つにまとめる' : '2つに分ける'}
-        </button>
-      </div>
+      <h2>
+        {bar + 1}小節目{split ? (half === 0 ? 'の前半' : 'の後半') : ''}のコード
+      </h2>
       <ul className="legend">
         {ROLES.map(([role, label]) => (
           <li key={role} data-role={role}>

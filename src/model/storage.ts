@@ -2,7 +2,6 @@ import { QUALITIES, type BassDegree } from './music';
 import { createSampleSong, DRUMS, KITS, MAX_BPM, MIN_BPM, STEPS, type PianoStyle, type Song } from './song';
 
 const KEY = 'chord-studio:library';
-/** 2: 小節の標準が 2 コードになった版 */
 const VERSION = 2;
 const BROKEN_KEY = 'chord-studio:broken';
 const BASS_DEGREES = new Set<BassDegree>(['root', 'third', 'fifth', 'octave']);
@@ -17,15 +16,6 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isIntInRange = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
-
-/** 1 小節 1 コードが標準だった版の曲を、同じ響きのまま前半・後半に分ける */
-function splitBars(song: Song): void {
-  for (const section of song.sections) {
-    for (const bar of section.bars) {
-      if (bar.chords.length === 1) bar.chords = [bar.chords[0], structuredClone(bar.chords[0])];
-    }
-  }
-}
 
 function isPatterns(v: unknown, partial: boolean): boolean {
   if (!isObject(v)) return false;
@@ -126,7 +116,6 @@ export function loadLibrary(storage: Storage): Library {
       if (isObject(data) && Array.isArray(data.songs)) {
         total = data.songs.length;
         songs = data.songs.filter(isSong);
-        if (data.version === undefined) songs.forEach(splitBars);
         currentId = data.currentId;
       }
     } catch {
